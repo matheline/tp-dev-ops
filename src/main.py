@@ -18,6 +18,9 @@ FUNCTIONS = {
     "updateOne": updateOne,
     "updateMany": updateMany,
     "replaceOne": replaceOne,
+    # Delete
+    "deleteOne": deleteOne,
+    "deleteMany": deleteMany,
 }
 
 CMD_PATTERN = re.compile(r"^db\.([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\((.*)\)$")
