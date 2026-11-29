@@ -1,8 +1,16 @@
-def insertOne(table_name: str):
-    with open(f"data/{table_name}.json", "w") as file:
-        file.write("[]")
-        
-def insertMany(table_names: list[str]):
-    for t in table_names:
-        with open(f"data/{t}.json", "w") as file:
-            file.write("[]")
+from read import read
+from update import write
+
+
+def insertOne(table_name: str, document: dict):
+    docs = read(table_name)
+    docs.append(document)
+    write(table_name, docs)
+    return {"acknowledged": True}
+
+
+def insertMany(table_name: str, documents: list[dict]):
+    docs = read(table_name)
+    docs.extend(documents)
+    write(table_name, docs)
+    return {"acknowledged": True, "insertedCount": len(documents)}
