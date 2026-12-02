@@ -1,0 +1,183 @@
+"""
+Utilisation :
+    python3 test_perf.py                  # Lance le test (label = "sans_index", 5000 docs max/fichier)
+    python3 test_perf.py avec_index       # Lance avec un label personnalisé et compare à la 1ère mesure
+    python3 test_perf.py avec_index --all # Charge 100% des fichiers XML (plus long)
+"""
+
+from datetime import datetime
+import json
+import os
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+# Permet d'importer les modules de src/
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+from create import insertMany, insertOne
+from delete import delete, deleteOne
+from read import find, findOne
+from update import updateOne
+
+XML_DIR = "movies-stackexchange"
+RESULTS_FILE = "perf_results.json"
+DEFAULT_LIMIT = 5000
+NB_REPETITIONS = 3
+
+CHAMPS_ENTIERS = {
+    "Id", "PostTypeId", "Score", "ViewCount", "OwnerUserId",
+    "Reputation", "UserId", "PostId", "Count",
+}
+
+
+def charger_xml(nom_fichier: str, limit: int | None = DEFAULT_LIMIT) -> list[dict]:
+    """Lit un fichier XML de movies-stackexchange et retourne une liste de dictionnaires."""
+    chemin = os.path.join(XML_DIR, nom_fichier)
+    docs = []
+    with open(chemin, "rb") as f:
+        for _, elem in ET.iterparse(f, events=("end",)):
+            if elem.tag == "row":
+                doc = {}
+                for cle, val in elem.attrib.items():
+                    if cle in CHAMPS_ENTIERS:
+                        doc[cle] = int(val)
+                    else:
+                        doc[cle] = val
+                docs.append(doc)
+                elem.clear()
+                if limit is not None and len(docs) >= limit:
+                    break
+    return docs
+
+
+def mesurer(fonction, *args, repetitions: int = 1):
+    """Exécute `fonction(*args)` et retourne (dernier_resultat, temps_moyen_en_ms)."""
+    total = 0.0
+    resultat = None
+    for _ in range(repetitions):
+        debut = time.perf_counter()
+        resultat = fonction(*args)
+        total += (time.perf_counter() - debut) * 1000.0
+    return resultat, round(total / repetitions, 2)
+
+
+def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict) -> None:
+    """Enregistre la mesure dans perf_results.json et compare avec la première mesure."""
+    if os.path.exists(RESULTS_FILE):
+        with open(RESULTS_FILE, "r", encoding="utf-8") as f:
+            historique = json.load(f)
+    else:
+        historique = []
+
+    entree = {
+        "label": label,
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "nb_docs": nb_docs,
+        "mesures_ms": mesures,
+    }
+    historique.append(entree)
+
+    with open(RESULTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(historique, f, indent=2, ensure_ascii=False)
+
+    print(f"\nMesures enregistrées dans {RESULTS_FILE} (label='{label}').")
+
+    if len(historique) >= 2:
+        ref = historique[0]
+        print(f"\n=== Comparaison avec '{ref['label']}' ({ref['date']}) ===")
+        for nom, temps_actuel in mesures.items():
+            temps_ref = ref["mesures_ms"].get(nom)
+            if temps_ref is None or temps_actuel <= 0:
+                continue
+            facteur = temps_ref / temps_actuel
+            print(f"  {nom:<32} : {temps_ref:>8.2f} ms -> {temps_actuel:>8.2f} ms  (x{facteur:.2f})")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    tout_charger = "--all" in args
+    labels = [a for a in args if not a.startswith("--")]
+    label = labels[0] if labels else "sans_index"
+    limit = None if tout_charger else DEFAULT_LIMIT
+
+    os.makedirs("data", exist_ok=True)
+    tables = {
+        "Tags": ("Tags.xml", "perf_tags"),
+        "Users": ("Users.xml", "perf_users"),
+        "Posts": ("Posts.xml", "perf_posts"),
+        "Comments": ("Comments.xml", "perf_comments"),
+    }
+
+    mesures = {}
+    nb_docs = {}
+    donnees = {}
+
+    try:
+        print("=== 1. Insertion (insertMany) ===")
+        for nom, (fichier_xml, table) in tables.items():
+            if os.path.exists(f"data/{table}.json"):
+                delete(table)
+
+            docs = charger_xml(fichier_xml, limit=limit)
+            donnees[nom] = docs
+            nb_docs[nom] = len(docs)
+
+            _, duree_ms = mesurer(insertMany, table, docs)
+            mesures[f"insertMany_{nom}"] = duree_ms
+            print(f"  {nom:<10} ({len(docs):>6} docs) : {duree_ms:>8.2f} ms")
+
+        _, duree_insert_one = mesurer(
+            insertOne, "perf_posts", {"Id": -999, "Title": "Test perf", "Score": 1}
+        )
+        mesures["insertOne_Posts"] = duree_insert_one
+        print(f"  insertOne  (1 doc Posts) : {duree_insert_one:>8.2f} ms")
+
+        posts = donnees["Posts"]
+        users = donnees["Users"]
+        comments = donnees["Comments"]
+        tags = donnees["Tags"]
+
+        post_id = posts[len(posts) // 2]["Id"]
+        owner_id = next(p["OwnerUserId"] for p in posts if "OwnerUserId" in p)
+        user_id = users[len(users) // 2]["Id"]
+        comment_post_id = comments[len(comments) // 2]["PostId"]
+        tag_name = tags[len(tags) // 2]["TagName"]
+
+        requetes = [
+            ("findOne_Posts_Id", findOne, "perf_posts", {"Id": post_id}),
+            ("findOne_Posts_Id_inexistant", findOne, "perf_posts", {"Id": -999999}),
+            ("find_Posts_OwnerUserId", find, "perf_posts", {"OwnerUserId": owner_id}),
+            ("find_Posts_Score_gte_50", find, "perf_posts", {"Score": {"$gte": 50}}),
+            ("find_Posts_and", find, "perf_posts", {"$and": [{"PostTypeId": 1}, {"Score": {"$gte": 20}}]}),
+            ("findOne_Users_Id", findOne, "perf_users", {"Id": user_id}),
+            ("find_Users_Reputation_gte_1000", find, "perf_users", {"Reputation": {"$gte": 1000}}),
+            ("find_Comments_PostId", find, "perf_comments", {"PostId": comment_post_id}),
+            ("findOne_Tags_TagName", findOne, "perf_tags", {"TagName": tag_name}),
+        ]
+
+        print(f"\n=== 2. Requêtes de lecture (moyenne sur {NB_REPETITIONS} exécutions) ===")
+        for nom_test, func, table, filtre in requetes:
+            res, duree_ms = mesurer(func, table, filtre, repetitions=NB_REPETITIONS)
+            nb_trouves = (1 if res is not None else 0) if func is findOne else len(res)
+            mesures[nom_test] = duree_ms
+            print(f"  {nom_test:<32} : {duree_ms:>8.2f} ms ({nb_trouves} résultat(s))")
+
+        print("\n=== 3. Mise à jour et suppression ===")
+        _, duree_upd = mesurer(updateOne, "perf_posts", {"Id": post_id}, {"$set": {"_vu": True}})
+        mesures["updateOne_Posts_Id"] = duree_upd
+        print(f"  updateOne_Posts_Id               : {duree_upd:>8.2f} ms")
+
+        _, duree_del = mesurer(deleteOne, "perf_posts", {"Id": -999})
+        mesures["deleteOne_Posts_Id"] = duree_del
+        print(f"  deleteOne_Posts_Id               : {duree_del:>8.2f} ms")
+
+        sauvegarder_et_comparer(label, nb_docs, mesures)
+
+    finally:
+        for _, table in tables.values():
+            if os.path.exists(f"data/{table}.json"):
+                delete(table)
+
+
+if __name__ == "__main__":
+    main()

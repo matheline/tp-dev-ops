@@ -1,0 +1,30 @@
+[
+  {
+    "label": "sans_index",
+    "date": "2026-12-02 17:21:13",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 32.41,
+      "insertMany_Users": 103.4,
+      "insertMany_Posts": 126.81,
+      "insertMany_Comments": 66.11,
+      "insertOne_Posts": 238.32,
+      "findOne_Posts_Id": 94.63,
+      "findOne_Posts_Id_inexistant": 95.62,
+      "find_Posts_OwnerUserId": 96.45,
+      "find_Posts_Score_gte_50": 97.04,
+      "find_Posts_and": 111.82,
+      "findOne_Users_Id": 37.45,
+      "find_Users_Reputation_gte_1000": 38.84,
+      "find_Comments_PostId": 23.44,
+      "findOne_Tags_TagName": 7.89,
+      "updateOne_Posts_Id": 234.6,
+      "deleteOne_Posts_Id": 239.71
+    }
+  }
+]

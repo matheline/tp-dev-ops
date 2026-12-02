@@ -1,2 +1,3 @@
-data/*
+data/
+movies-stackexchange/
 __pycache__
