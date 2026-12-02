@@ -6,6 +6,7 @@ from create import *
 from read import *
 from update import *
 from delete import *
+from index import *
 
 FUNCTIONS = {
     # Create
@@ -21,6 +22,8 @@ FUNCTIONS = {
     # Delete
     "deleteOne": deleteOne,
     "deleteMany": deleteMany,
+    # Index
+    "createIndex": createIndex,
 }
 
 CMD_PATTERN = re.compile(r"^db\.([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\((.*)\)$")

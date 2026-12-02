@@ -1,12 +1,21 @@
 import copy
 import json
+import glob
 from filter import _match_filter
 from read import read
+from index import createIndex
 
 
 def write(table_name, docs):
     with open(f"data/{table_name}.json", "w", encoding="utf-8") as f:
         json.dump(docs, f, indent=4, ensure_ascii=False)
+        
+    # Mise à jour des indexs
+    idx_files = glob.glob(f"data/{table_name}_*.idx")
+    for idx_file in idx_files:
+        # On récupère le champ indexé
+        field = idx_file.replace(f"data/{table_name}_", "").replace(".idx", "")
+        createIndex(table_name, field)
 
 
 def set_(doc, champ, valeur):
