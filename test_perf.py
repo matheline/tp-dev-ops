@@ -11,6 +11,7 @@ import os
 import sys
 import time
 import xml.etree.ElementTree as ET
+import glob
 
 # Permet d'importer les modules de src/
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
@@ -18,6 +19,7 @@ from create import insertMany, insertOne
 from delete import delete, deleteOne
 from read import find, findOne
 from update import updateOne
+from index import createIndex
 
 XML_DIR = "movies-stackexchange"
 RESULTS_FILE = "perf_results.json"
@@ -61,8 +63,8 @@ def mesurer(fonction, *args, repetitions: int = 1):
     return resultat, round(total / repetitions, 2)
 
 
-def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict) -> None:
-    """Enregistre la mesure dans perf_results.json et compare avec la première mesure."""
+def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict, tout_charger: bool) -> None:
+    """Enregistre la mesure dans perf_results.json avec le mode --all et compare intelligemment."""
     if os.path.exists(RESULTS_FILE):
         with open(RESULTS_FILE, "r", encoding="utf-8") as f:
             historique = json.load(f)
@@ -71,6 +73,7 @@ def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict) -> None:
 
     entree = {
         "label": label,
+        "all_mode": tout_charger,
         "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "nb_docs": nb_docs,
         "mesures_ms": mesures,
@@ -80,18 +83,31 @@ def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict) -> None:
     with open(RESULTS_FILE, "w", encoding="utf-8") as f:
         json.dump(historique, f, indent=2, ensure_ascii=False)
 
-    print(f"\nMesures enregistrées dans {RESULTS_FILE} (label='{label}').")
+    print(f"\nMesures enregistrées dans {RESULTS_FILE} (label='{label}', --all={tout_charger}).")
 
-    if len(historique) >= 2:
-        ref = historique[0]
-        print(f"\n=== Comparaison avec '{ref['label']}' ({ref['date']}) ===")
+    ref = None
+    if label != "sans_index":
+        for h in historique[:-1]:
+            if h["label"] == "sans_index" and h.get("all_mode", False) == tout_charger:
+                ref = h
+                break
+    
+    if not ref and len(historique) >= 2:
+        for h in reversed(historique[:-1]):
+            if h["label"] != label and h.get("all_mode", False) == tout_charger:
+                ref = h
+                break
+
+    if ref:
+        print(f"\n=== Comparaison avec la référence : '{ref['label']}' (Mode --all={tout_charger}) ===")
         for nom, temps_actuel in mesures.items():
             temps_ref = ref["mesures_ms"].get(nom)
             if temps_ref is None or temps_actuel <= 0:
                 continue
             facteur = temps_ref / temps_actuel
             print(f"  {nom:<32} : {temps_ref:>8.2f} ms -> {temps_actuel:>8.2f} ms  (x{facteur:.2f})")
-
+    else:
+        print(f"\n(Aucune référence précédente trouvée avec le même mode --all={tout_charger} pour comparer.)")
 
 def main() -> None:
     args = sys.argv[1:]
@@ -132,6 +148,22 @@ def main() -> None:
         mesures["insertOne_Posts"] = duree_insert_one
         print(f"  insertOne  (1 doc Posts) : {duree_insert_one:>8.2f} ms")
 
+        if label == "avec_index" or "avec" in label.lower():
+            print("\n=== 1.5. Création des index (Mode avec index) ===")
+            createIndex("perf_posts", "Id")
+            createIndex("perf_posts", "OwnerUserId")
+            createIndex("perf_posts", "Score")
+            createIndex("perf_users", "Id")
+            createIndex("perf_comments", "PostId")
+            createIndex("perf_tags", "TagName")
+            print("  -> Index générés avec succès.")
+        else:
+            print("\n=== 1.5. Nettoyage des index (Mode sans index) ===")
+            for _, table in tables.values():
+                for idx_file in glob.glob(f"data/{table}_*.idx"):
+                    os.remove(idx_file)
+            print("  -> Aucun index actif.")
+                        
         posts = donnees["Posts"]
         users = donnees["Users"]
         comments = donnees["Comments"]
@@ -171,7 +203,7 @@ def main() -> None:
         mesures["deleteOne_Posts_Id"] = duree_del
         print(f"  deleteOne_Posts_Id               : {duree_del:>8.2f} ms")
 
-        sauvegarder_et_comparer(label, nb_docs, mesures)
+        sauvegarder_et_comparer(label, nb_docs, mesures, tout_charger)
 
     finally:
         for _, table in tables.values():

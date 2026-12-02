@@ -1,7 +1,8 @@
 [
   {
     "label": "sans_index",
-    "date": "2026-12-02 17:21:13",
+    "all_mode": false,
+    "date": "2026-12-02 18:17:30",
     "nb_docs": {
       "Tags": 4349,
       "Users": 5000,
@@ -9,22 +10,51 @@
       "Comments": 5000
     },
     "mesures_ms": {
-      "insertMany_Tags": 32.41,
-      "insertMany_Users": 103.4,
-      "insertMany_Posts": 126.81,
-      "insertMany_Comments": 66.11,
-      "insertOne_Posts": 238.32,
-      "findOne_Posts_Id": 94.63,
-      "findOne_Posts_Id_inexistant": 95.62,
-      "find_Posts_OwnerUserId": 96.45,
-      "find_Posts_Score_gte_50": 97.04,
-      "find_Posts_and": 111.82,
-      "findOne_Users_Id": 37.45,
-      "find_Users_Reputation_gte_1000": 38.84,
-      "find_Comments_PostId": 23.44,
-      "findOne_Tags_TagName": 7.89,
-      "updateOne_Posts_Id": 234.6,
-      "deleteOne_Posts_Id": 239.71
+      "insertMany_Tags": 50.81,
+      "insertMany_Users": 147.74,
+      "insertMany_Posts": 421.17,
+      "insertMany_Comments": 95.17,
+      "insertOne_Posts": 459.07,
+      "findOne_Posts_Id": 75.84,
+      "findOne_Posts_Id_inexistant": 77.7,
+      "find_Posts_OwnerUserId": 76.21,
+      "find_Posts_Score_gte_50": 76.87,
+      "find_Posts_and": 84.47,
+      "findOne_Users_Id": 31.63,
+      "find_Users_Reputation_gte_1000": 34.7,
+      "find_Comments_PostId": 20.74,
+      "findOne_Tags_TagName": 8.5,
+      "updateOne_Posts_Id": 217.45,
+      "deleteOne_Posts_Id": 233.12
+    }
+  },
+  {
+    "label": "avec_index",
+    "all_mode": false,
+    "date": "2026-12-02 18:17:46",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 29.34,
+      "insertMany_Users": 80.72,
+      "insertMany_Posts": 141.25,
+      "insertMany_Comments": 67.13,
+      "insertOne_Posts": 229.54,
+      "findOne_Posts_Id": 65.34,
+      "findOne_Posts_Id_inexistant": 77.96,
+      "find_Posts_OwnerUserId": 66.47,
+      "find_Posts_Score_gte_50": 64.67,
+      "find_Posts_and": 77.76,
+      "findOne_Users_Id": 34.7,
+      "find_Users_Reputation_gte_1000": 33.83,
+      "find_Comments_PostId": 21.46,
+      "findOne_Tags_TagName": 8.85,
+      "updateOne_Posts_Id": 452.98,
+      "deleteOne_Posts_Id": 471.87
     }
   }
 ]
