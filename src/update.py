@@ -1,57 +1,81 @@
 import copy
-import json
 import glob
+import json
+import os
 from filter import _match_filter
+from partition import PARTITION_COUNT, PARTITION_KEY, partition_index, partition_path
 from read import read
 from index import createIndex
 
 
 def write(table_name, docs):
-    with open(f"data/{table_name}.json", "w", encoding="utf-8") as f:
-        json.dump(docs, f, indent=4, ensure_ascii=False)
+    """Répartit les documents dans les fichiers de partition et actualise les index."""
+    # Range chaque document dans la partition correspondant à sa clé
+    os.makedirs(f"data/{table_name}_partitions", exist_ok=True)
+    partitions = [[] for _ in range(PARTITION_COUNT)]
+    for doc in docs:
+        partition_number = partition_index(doc.get(PARTITION_KEY))
+        partitions[partition_number].append(doc)
+
+    for partition_number, partition_docs in enumerate(partitions):
+        with open(partition_path(table_name, partition_number), "w", encoding="utf-8") as f:
+            json.dump(partition_docs, f, indent=4, ensure_ascii=False)
+
+    # Supprime l'ancien fichier unique de la table après partitionnement
+    legacy_path = f"data/{table_name}.json"
+    if os.path.exists(legacy_path):
+        os.remove(legacy_path)
         
     # Mise à jour des indexs
-    idx_files = glob.glob(f"data/{table_name}_*.idx")
+    idx_files = sorted(glob.glob(f"data/{table_name}_*.idx"))
     for idx_file in idx_files:
         # On récupère le champ indexé
-        field = idx_file.replace(f"data/{table_name}_", "").replace(".idx", "")
+        field = os.path.basename(idx_file).removeprefix(f"{table_name}_").removesuffix(".idx")
         createIndex(table_name, field)
 
 
 def set_(doc, champ, valeur):
+    """Remplace la valeur d'un champ du document."""
     doc[champ] = valeur
 
 
 def unset(doc, champ, _=None):
+    """Supprime un champ du document s'il existe."""
     doc.pop(champ, None)
 
 
 def inc(doc, champ, delta):
+    """Ajoute une valeur à un champ numérique du document."""
     doc[champ] = doc.get(champ, 0) + delta
 
 
 def rename(doc, ancien_nom, nouveau_nom):
+    """Renomme un champ du document s'il existe."""
     if ancien_nom in doc:
         doc[nouveau_nom] = doc.pop(ancien_nom)
 
 
 def min_(doc, champ, valeur):
+    """Remplace le champ par la valeur si elle est plus petite."""
     if champ not in doc or valeur < doc[champ]:
         doc[champ] = valeur
 
 
 def max_(doc, champ, valeur):
+    """Remplace le champ par la valeur si elle est plus grande."""
     if champ not in doc or valeur > doc[champ]:
         doc[champ] = valeur
 
 
 def push(doc, champ, valeur):
+    """Ajoute une valeur à la liste du champ, en la créant si besoin."""
     if champ not in doc:
         doc[champ] = []
     doc[champ].append(valeur)
 
 
 def pull(doc, champ, valeur):
+    """Retire de la liste du champ toutes les occurrences de la valeur."""
     if champ in doc and isinstance(doc[champ], list):
         doc[champ] = [v for v in doc[champ] if v != valeur]
 
@@ -89,6 +113,7 @@ def _init_doc_from_filter(filter_spec):
 
 
 def updateOne(table_name, filter, update, options=None):
+    """Met à jour le premier document correspondant au filtre."""
     options = options or {}
     docs = read(table_name)
     matched = 0
@@ -117,6 +142,7 @@ def updateOne(table_name, filter, update, options=None):
 
 
 def updateMany(table_name, filter, update, options=None):
+    """Met à jour tous les documents correspondant au filtre."""
     options = options or {}
     docs = read(table_name)
     matched = 0
@@ -144,6 +170,7 @@ def updateMany(table_name, filter, update, options=None):
 
 
 def replaceOne(table_name, filter, nouveauDocument, options=None):
+    """Remplace le premier document correspondant, ou l'insère en mode upsert."""
     options = options or {}
     docs = read(table_name)
     matched = 0
