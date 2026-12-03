@@ -47,8 +47,12 @@ if __name__ == "__main__":
             print(f"Fonction inconnue : {func_name}")
             continue
 
-        if not func_name.startswith("insert") and not os.path.exists(f"data/{table_name}.json"):
-            print(f"Le fichier data/{table_name}.json n'existe pas.")
+        # Vérifie si la table complète ou partitionnée existe
+        if not func_name.startswith("insert") and not (
+            os.path.exists(f"data/{table_name}.json")
+            or os.path.isdir(f"data/{table_name}_partitions")
+        ):
+            print(f"La table {table_name} n'existe pas.")
             continue
 
         try:
