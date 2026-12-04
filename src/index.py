@@ -1,12 +1,13 @@
 import json
 import os
-from read import read
 
 def get_index_path(table_name: str, field: str) -> str:
     return f"data/{table_name}_{field}.idx"
 
 def createIndex(table_name: str, field: str):
     """Crée un index sur un champ spécifique et l'enregistre dans un fichier .idx."""
+    from read import read
+
     file_path = f"data/{table_name}.json"
     partition_dir = f"data/{table_name}_partitions"
     # La table existe si son fichier unique ou son dossier de partitions existe
