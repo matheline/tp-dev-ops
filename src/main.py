@@ -2,33 +2,15 @@ import ast
 import os
 import re
 import readline
-from create import *
-from read import *
-from update import *
-from delete import *
-from index import *
-
-FUNCTIONS = {
-    # Create
-    "insertOne": insertOne,
-    "insertMany": insertMany,
-    # Read
-    "find": find,
-    "findOne": findOne,
-    # Update
-    "updateOne": updateOne,
-    "updateMany": updateMany,
-    "replaceOne": replaceOne,
-    # Delete
-    "deleteOne": deleteOne,
-    "deleteMany": deleteMany,
-    # Index
-    "createIndex": createIndex,
-}
+import httpx
 
 CMD_PATTERN = re.compile(r"^db\.([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\((.*)\)$")
 
+# Par défaut tape sur localhost:8000 (dans le conteneur) ou localhost:8001 (depuis l'hôte)
+NODE_URL = os.getenv("NODE_URL", "http://localhost:8000")
+
 if __name__ == "__main__":
+    print(f"Connecté au nœud : {NODE_URL}")
     while True:
         cmd = input("> ").strip()
         if not cmd:
@@ -43,30 +25,23 @@ if __name__ == "__main__":
 
         table_name, func_name, raw_args = match.groups()
 
-        if func_name not in FUNCTIONS:
-            print(f"Fonction inconnue : {func_name}")
-            continue
-
-        # Vérifie si la table complète ou partitionnée existe
-        if not func_name.startswith("insert") and not (
-            os.path.exists(f"data/{table_name}.json")
-            or os.path.isdir(f"data/{table_name}_partitions")
-        ):
-            print(f"La table {table_name} n'existe pas.")
-            continue
-
         try:
-            if not raw_args.strip():
-                args = ()
-            else:
-                args = ast.literal_eval(f"({raw_args},)")
+            args = [] if not raw_args.strip() else list(ast.literal_eval(f"({raw_args},)"))
         except (SyntaxError, ValueError) as e:
             print(f"Erreur de syntaxe dans les arguments : {e}")
             continue
 
         try:
-            resultat = FUNCTIONS[func_name](table_name, *args)
-            if resultat is not None:
-                print(resultat)
-        except TypeError as e:
-            print(f"Mauvais nombre ou type d'arguments pour {func_name} : {e}")
+            resp = httpx.post(
+                f"{NODE_URL}/db/{table_name}/{func_name}",
+                json={"args": args},
+                timeout=5.0,
+            )
+            data = resp.json()
+            if resp.status_code == 200:
+                if data.get("result") is not None:
+                    print(data["result"])
+            else:
+                print(f"Erreur ({resp.status_code}) : {data.get('detail')}")
+        except httpx.RequestError as e:
+            print(f"Impossible de joindre le nœud {NODE_URL} : {e}")
