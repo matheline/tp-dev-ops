@@ -3,11 +3,13 @@ Utilisation :
     python3 test_perf.py                  # Lance le test (label = "sans_index", 5000 docs max/fichier)
     python3 test_perf.py avec_index       # Lance avec un label personnalisé et compare à la 1ère mesure
     python3 test_perf.py avec_index --all # Charge 100% des fichiers XML (plus long)
+    python3 test_perf.py --compare-partitions # Compare stockage partitionné et fichier unique
 """
 
 from datetime import datetime
 import json
 import os
+import shutil
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -15,13 +17,16 @@ import glob
 
 # Permet d'importer les modules de src/
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+import create
+import delete
+import update
 from create import insertMany, insertOne
-from delete import delete, deleteOne
+from delete import delete as delete_table, deleteOne
 from read import find, findOne
 from update import updateOne
 from index import createIndex
 
-XML_DIR = "movies-stackexchange"
+XML_DIR = os.path.join(os.path.dirname(__file__), "data", "movies-stackexchange")
 RESULTS_FILE = "perf_results.json"
 DEFAULT_LIMIT = 5000
 NB_REPETITIONS = 3
@@ -63,7 +68,36 @@ def mesurer(fonction, *args, repetitions: int = 1):
     return resultat, round(total / repetitions, 2)
 
 
-def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict, tout_charger: bool) -> None:
+def configurer_stockage(partitionne: bool) -> None:
+    writer = update.write
+
+    if not partitionne:
+        # Fonction write sans partitionnement
+        def write_single_file(table_name, docs):
+            # Supprime les partitions et réécrit la table en un seul fichier
+            partition_dir = f"data/{table_name}_partitions"
+            if os.path.isdir(partition_dir):
+                shutil.rmtree(partition_dir)
+
+            with open(f"data/{table_name}.json", "w", encoding="utf-8") as f:
+                json.dump(docs, f, indent=4, ensure_ascii=False)
+
+            for idx_file in glob.glob(f"data/{table_name}_*.idx"):
+                field = os.path.basename(idx_file).removeprefix(
+                    f"{table_name}_"
+                ).removesuffix(".idx")
+                createIndex(table_name, field)
+
+        writer = write_single_file
+
+    create.write = writer
+    update.write = writer
+    delete.write = writer
+
+
+def sauvegarder_et_comparer(
+    label: str, nb_docs: dict, mesures: dict, tout_charger: bool, partitionne: bool
+) -> None:
     """Enregistre la mesure dans perf_results.json avec le mode --all et compare intelligemment."""
     if os.path.exists(RESULTS_FILE):
         with open(RESULTS_FILE, "r", encoding="utf-8") as f:
@@ -74,6 +108,7 @@ def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict, tout_charg
     entree = {
         "label": label,
         "all_mode": tout_charger,
+        "partitioned": partitionne,
         "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "nb_docs": nb_docs,
         "mesures_ms": mesures,
@@ -88,13 +123,21 @@ def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict, tout_charg
     ref = None
     if label != "sans_index":
         for h in historique[:-1]:
-            if h["label"] == "sans_index" and h.get("all_mode", False) == tout_charger:
+            if (
+                h["label"] == "sans_index"
+                and h.get("all_mode", False) == tout_charger
+                and h.get("partitioned", True) == partitionne
+            ):
                 ref = h
                 break
     
     if not ref and len(historique) >= 2:
         for h in reversed(historique[:-1]):
-            if h["label"] != label and h.get("all_mode", False) == tout_charger:
+            if (
+                h["label"] != label
+                and h.get("all_mode", False) == tout_charger
+                and h.get("partitioned", True) == partitionne
+            ):
                 ref = h
                 break
 
@@ -109,12 +152,12 @@ def sauvegarder_et_comparer(label: str, nb_docs: dict, mesures: dict, tout_charg
     else:
         print(f"\n(Aucune référence précédente trouvée avec le même mode --all={tout_charger} pour comparer.)")
 
-def main() -> None:
-    args = sys.argv[1:]
+def run_benchmark(args: list[str], partitionne: bool, label_override: str | None = None) -> dict:
     tout_charger = "--all" in args
     labels = [a for a in args if not a.startswith("--")]
-    label = labels[0] if labels else "sans_index"
+    label = label_override or (labels[0] if labels else "sans_index")
     limit = None if tout_charger else DEFAULT_LIMIT
+    configurer_stockage(partitionne)
 
     os.makedirs("data", exist_ok=True)
     tables = {
@@ -131,8 +174,7 @@ def main() -> None:
     try:
         print("=== 1. Insertion (insertMany) ===")
         for nom, (fichier_xml, table) in tables.items():
-            if os.path.exists(f"data/{table}.json"):
-                delete(table)
+            delete_table(table)
 
             docs = charger_xml(fichier_xml, limit=limit)
             donnees[nom] = docs
@@ -203,12 +245,44 @@ def main() -> None:
         mesures["deleteOne_Posts_Id"] = duree_del
         print(f"  deleteOne_Posts_Id               : {duree_del:>8.2f} ms")
 
-        sauvegarder_et_comparer(label, nb_docs, mesures, tout_charger)
+        sauvegarder_et_comparer(label, nb_docs, mesures, tout_charger, partitionne)
 
     finally:
         for _, table in tables.values():
-            if os.path.exists(f"data/{table}.json"):
-                delete(table)
+            delete_table(table)
+
+    return mesures
+
+
+def main() -> None:
+    # Récupère les options et distingue la comparaison d'un test simple
+    args = sys.argv[1:]
+    comparer_partitions = "--compare-partitions" in args
+    args = [arg for arg in args if arg not in {"--compare-partitions", "--no-partition"}]
+    label = next((arg for arg in args if not arg.startswith("--")), "sans_index")
+
+    if comparer_partitions:
+        # Lance les mêmes tests dans les deux modes de stockage
+        mesures_partitionnees = run_benchmark(
+            args, True, f"{label}_partitionne"
+        )
+        mesures_non_partitionnees = run_benchmark(
+            args, False, f"{label}_sans_partition"
+        )
+        print("\n=== Comparaison directe : partitionné / fichier unique ===")
+        for nom, temps_partitionne in mesures_partitionnees.items():
+            temps_non_partitionne = mesures_non_partitionnees.get(nom)
+            if temps_non_partitionne is None or temps_partitionne <= 0:
+                continue
+            # Un facteur supérieur à 1 indique que les partitions sont plus rapides
+            facteur = temps_non_partitionne / temps_partitionne
+            print(
+                f"  {nom:<32} : {temps_partitionne:>8.2f} ms -> "
+                f"{temps_non_partitionne:>8.2f} ms  (partitionné x{facteur:.2f})"
+            )
+    else:
+        # Par défaut, garde le partitionnement sauf si --no-partition est fourni
+        run_benchmark(args, "--no-partition" not in sys.argv[1:])
 
 
 if __name__ == "__main__":
