@@ -6,7 +6,6 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-# Permet d'importer create, read, etc. que l'on lance depuis /app ou /app/src
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from create import insertOne, insertMany
@@ -15,7 +14,7 @@ from update import updateOne, updateMany, replaceOne
 from delete import deleteOne, deleteMany
 from index import createIndex
 
-app = FastAPI(title="Mini-MongoDB Node")
+app = FastAPI(title="DocumentDB")
 
 FUNCTIONS = {
     "insertOne": insertOne,
@@ -30,17 +29,33 @@ FUNCTIONS = {
     "createIndex": createIndex,
 }
 
-PEERS = [p for p in os.getenv("PEERS", "").split(",") if p]
+WRITE_FUNCTIONS = {
+    "insertOne", "insertMany",
+    "updateOne", "updateMany", "replaceOne",
+    "deleteOne", "deleteMany",
+    "createIndex",
+}
+
+NODE_ID = os.getenv("NODE_ID", "standalone")
+PEERS = [p.strip() for p in os.getenv("PEERS", "").split(",") if p.strip()]
+
 
 class QueryRequest(BaseModel):
     args: list[Any] = []
 
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "node": os.getenv("NODE_ID", "standalone"), "peers": PEERS}
+    return {"status": "ok", "node": NODE_ID, "peers": PEERS}
+
 
 @app.post("/db/{collection}/{func_name}")
-def execute_command(collection: str, func_name: str, payload: QueryRequest):
+async def execute_command(
+    collection: str,
+    func_name: str,
+    payload: QueryRequest,
+    replicated: bool = False,
+):
     if func_name not in FUNCTIONS:
         raise HTTPException(status_code=404, detail=f"Fonction inconnue : {func_name}")
 
@@ -52,25 +67,29 @@ def execute_command(collection: str, func_name: str, payload: QueryRequest):
 
     try:
         resultat = FUNCTIONS[func_name](collection, *payload.args)
-        return {"status": "ok", "result": resultat}
     except TypeError as e:
         raise HTTPException(status_code=400, detail=f"Mauvais arguments pour {func_name} : {e}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/cluster/{collection}/{func_name}")
-async def execute_on_peers(collection: str, func_name: str, payload: QueryRequest):
-    """Exemple d'appel d'un nœud vers tous les autres nœuds du cluster."""
-    responses = {}
-    async with httpx.AsyncClient() as client:
-        for peer in PEERS:
-            try:
-                res = await client.post(
-                    f"http://{peer}:8000/db/{collection}/{func_name}",
-                    json=payload.model_dump(),
-                    timeout=3.0,
-                )
-                responses[peer] = res.json()
-            except Exception as e:
-                responses[peer] = {"error": str(e)}
-    return responses
+    replication_status = {}
+    if func_name in WRITE_FUNCTIONS and not replicated and PEERS:
+        async with httpx.AsyncClient() as client:
+            for peer in PEERS:
+                try:
+                    resp = await client.post(
+                        f"http://{peer}:8000/db/{collection}/{func_name}",
+                        params={"replicated": "true"},
+                        json=payload.model_dump(),
+                        timeout=2.0,
+                    )
+                    replication_status[peer] = "ok" if resp.status_code == 200 else f"err_{resp.status_code}"
+                except Exception:
+                    replication_status[peer] = "unreachable"
+
+    return {
+        "status": "ok",
+        "node": NODE_ID,
+        "result": resultat,
+        "replicated_to": replication_status,
+    }

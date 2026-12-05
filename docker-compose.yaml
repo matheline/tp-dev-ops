@@ -1,15 +1,38 @@
 services:
-  database:
-    # Construit l'image à partir du Dockerfile situé dans ce dossier
+  node1:
     build: .
     image: tp-dev-ops-database:latest
-    # Garde l'entrée clavier et le terminal ouverts pour la CLI interactive
-    stdin_open: true
-    tty: true
+    environment:
+      - NODE_ID=node1
+      - PEERS=node2,node3
+    ports:
+      - "8001:8000"
     volumes:
-      # Stocke les fichiers de la base hors du conteneur pour les conserver
-      - database_data:/app/data
+      - node1_data:/app/data
 
-# Volume Docker nommé, conservé même lorsque le conteneur est supprimé
+  node2:
+    build: .
+    image: tp-dev-ops-database:latest
+    environment:
+      - NODE_ID=node2
+      - PEERS=node1,node3
+    ports:
+      - "8002:8000"
+    volumes:
+      - node2_data:/app/data
+
+  node3:
+    build: .
+    image: tp-dev-ops-database:latest
+    environment:
+      - NODE_ID=node3
+      - PEERS=node1,node2
+    ports:
+      - "8003:8000"
+    volumes:
+      - node3_data:/app/data
+
 volumes:
-  database_data:
+  node1_data:
+  node2_data:
+  node3_data:
