@@ -1,0 +1,10 @@
+.git/
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+data.zip
+data/movies-stackexchange/
+.DS_Store
+__MACOSX/

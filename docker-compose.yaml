@@ -1,0 +1,15 @@
+services:
+  database:
+    # Construit l'image à partir du Dockerfile situé dans ce dossier
+    build: .
+    image: tp-dev-ops-database:latest
+    # Garde l'entrée clavier et le terminal ouverts pour la CLI interactive
+    stdin_open: true
+    tty: true
+    volumes:
+      # Stocke les fichiers de la base hors du conteneur pour les conserver
+      - database_data:/app/data
+
+# Volume Docker nommé, conservé même lorsque le conteneur est supprimé
+volumes:
+  database_data:
