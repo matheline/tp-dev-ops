@@ -19,6 +19,7 @@ import glob
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 import create
 import delete
+import read
 import update
 from create import insertMany, insertOne
 from delete import delete as delete_table, deleteOne
@@ -28,6 +29,7 @@ from index import createIndex
 
 XML_DIR = os.path.join(os.path.dirname(__file__), "data", "movies-stackexchange")
 RESULTS_FILE = "perf_results.json"
+READ_VOLUME_RESULTS_FILE = "read_volume_results.json"
 DEFAULT_LIMIT = 5000
 NB_REPETITIONS = 3
 
@@ -152,6 +154,29 @@ def sauvegarder_et_comparer(
     else:
         print(f"\n(Aucune référence précédente trouvée avec le même mode --all={tout_charger} pour comparer.)")
 
+def sauvegarder_volume_lu(
+    label: str, volumes_octets: dict, tout_charger: bool, partitionne: bool
+) -> None:
+    """Ajoute les volumes moyens lus aux résultats dédiés, sans toucher aux temps."""
+    if os.path.exists(READ_VOLUME_RESULTS_FILE):
+        with open(READ_VOLUME_RESULTS_FILE, "r", encoding="utf-8") as file:
+            historique = json.load(file)
+    else:
+        historique = []
+
+    historique.append({
+        "label": label,
+        "all_mode": tout_charger,
+        "partitioned": partitionne,
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "volume_lu_octets_moyen_par_requete": volumes_octets,
+    })
+
+    with open(READ_VOLUME_RESULTS_FILE, "w", encoding="utf-8") as file:
+        json.dump(historique, file, indent=2, ensure_ascii=False)
+
+    print(f"Volumes lus enregistrés dans {READ_VOLUME_RESULTS_FILE}.")
+
 def run_benchmark(args: list[str], partitionne: bool, label_override: str | None = None) -> dict:
     tout_charger = "--all" in args
     labels = [a for a in args if not a.startswith("--")]
@@ -168,6 +193,7 @@ def run_benchmark(args: list[str], partitionne: bool, label_override: str | None
     }
 
     mesures = {}
+    volumes_octets = {}
     nb_docs = {}
     donnees = {}
 
@@ -231,10 +257,17 @@ def run_benchmark(args: list[str], partitionne: bool, label_override: str | None
 
         print(f"\n=== 2. Requêtes de lecture (moyenne sur {NB_REPETITIONS} exécutions) ===")
         for nom_test, func, table, filtre in requetes:
+            read.reset_read_bytes()
             res, duree_ms = mesurer(func, table, filtre, repetitions=NB_REPETITIONS)
+            volumes_octets[nom_test] = round(
+                read.get_read_bytes() / NB_REPETITIONS
+            )
             nb_trouves = (1 if res is not None else 0) if func is findOne else len(res)
             mesures[nom_test] = duree_ms
-            print(f"  {nom_test:<32} : {duree_ms:>8.2f} ms ({nb_trouves} résultat(s))")
+            print(
+                f"  {nom_test:<32} : {duree_ms:>8.2f} ms "
+                f"({nb_trouves} résultat(s), {volumes_octets[nom_test]} octets lus/requête)"
+            )
 
         print("\n=== 3. Mise à jour et suppression ===")
         _, duree_upd = mesurer(updateOne, "perf_posts", {"Id": post_id}, {"$set": {"_vu": True}})
@@ -245,6 +278,7 @@ def run_benchmark(args: list[str], partitionne: bool, label_override: str | None
         mesures["deleteOne_Posts_Id"] = duree_del
         print(f"  deleteOne_Posts_Id               : {duree_del:>8.2f} ms")
 
+        sauvegarder_volume_lu(label, volumes_octets, tout_charger, partitionne)
         sauvegarder_et_comparer(label, nb_docs, mesures, tout_charger, partitionne)
 
     finally:

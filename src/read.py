@@ -5,11 +5,28 @@ from filter import _match_filter
 from index import load_index
 from partition import partition_filter_value, partition_index, partition_path
 
+_read_bytes = 0
+
+
+def reset_read_bytes() -> None:
+    """Remet le compteur à zéro avant une mesure."""
+    global _read_bytes
+    _read_bytes = 0
+
+
+def get_read_bytes() -> int:
+    """Retourne le volume de fichiers JSON chargés depuis la dernière remise à zéro."""
+    return _read_bytes
+
 
 def _load_documents(file_path: str):
     """Charge et retourne les documents JSON d'un fichier."""
+    global _read_bytes
     with open(file_path, "r", encoding="utf-8") as file:
-        return json.load(file)
+        documents = json.load(file)
+    # Ajoute la taille du fichier au volume lu, en octets
+    _read_bytes += os.path.getsize(file_path)
+    return documents
 
 
 def read(table_name: str):

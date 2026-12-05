@@ -56,5 +56,245 @@
       "updateOne_Posts_Id": 452.98,
       "deleteOne_Posts_Id": 471.87
     }
+  },
+  {
+    "label": "sans_index_partitionne",
+    "all_mode": false,
+    "partitioned": true,
+    "date": "2026-12-05 11:42:17",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 87.66,
+      "insertMany_Users": 199.89,
+      "insertMany_Posts": 295.09,
+      "insertMany_Comments": 157.45,
+      "insertOne_Posts": 360.95,
+      "findOne_Posts_Id": 68.8,
+      "findOne_Posts_Id_inexistant": 65.5,
+      "find_Posts_OwnerUserId": 5.83,
+      "find_Posts_Score_gte_50": 67.48,
+      "find_Posts_and": 82.28,
+      "findOne_Users_Id": 49.74,
+      "find_Users_Reputation_gte_1000": 55.88,
+      "find_Comments_PostId": 26.9,
+      "findOne_Tags_TagName": 12.28,
+      "updateOne_Posts_Id": 343.46,
+      "deleteOne_Posts_Id": 377.58
+    }
+  },
+  {
+    "label": "sans_index_sans_partition",
+    "all_mode": false,
+    "partitioned": false,
+    "date": "2026-12-05 11:42:21",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 51.03,
+      "insertMany_Users": 155.19,
+      "insertMany_Posts": 273.03,
+      "insertMany_Comments": 192.76,
+      "insertOne_Posts": 348.52,
+      "findOne_Posts_Id": 80.45,
+      "findOne_Posts_Id_inexistant": 93.32,
+      "find_Posts_OwnerUserId": 108.63,
+      "find_Posts_Score_gte_50": 125.21,
+      "find_Posts_and": 165.16,
+      "findOne_Users_Id": 57.79,
+      "find_Users_Reputation_gte_1000": 56.87,
+      "find_Comments_PostId": 32.59,
+      "findOne_Tags_TagName": 10.63,
+      "updateOne_Posts_Id": 407.15,
+      "deleteOne_Posts_Id": 365.16
+    }
+  },
+  {
+    "label": "avec_index_partitionne",
+    "all_mode": false,
+    "partitioned": true,
+    "date": "2026-12-05 11:46:31",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 102.11,
+      "insertMany_Users": 184.84,
+      "insertMany_Posts": 311.62,
+      "insertMany_Comments": 171.72,
+      "insertOne_Posts": 373.64,
+      "findOne_Posts_Id": 60.76,
+      "findOne_Posts_Id_inexistant": 57.11,
+      "find_Posts_OwnerUserId": 7.92,
+      "find_Posts_Score_gte_50": 64.21,
+      "find_Posts_and": 91.48,
+      "findOne_Users_Id": 46.89,
+      "find_Users_Reputation_gte_1000": 55.94,
+      "find_Comments_PostId": 27.61,
+      "findOne_Tags_TagName": 11.5,
+      "updateOne_Posts_Id": 641.94,
+      "deleteOne_Posts_Id": 624.79
+    }
+  },
+  {
+    "label": "avec_index_sans_partition",
+    "all_mode": false,
+    "partitioned": false,
+    "date": "2026-12-05 11:46:39",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 71.44,
+      "insertMany_Users": 180.03,
+      "insertMany_Posts": 539.63,
+      "insertMany_Comments": 186.77,
+      "insertOne_Posts": 448.45,
+      "findOne_Posts_Id": 145.23,
+      "findOne_Posts_Id_inexistant": 140.22,
+      "find_Posts_OwnerUserId": 129.32,
+      "find_Posts_Score_gte_50": 279.91,
+      "find_Posts_and": 220.48,
+      "findOne_Users_Id": 54.29,
+      "find_Users_Reputation_gte_1000": 46.35,
+      "find_Comments_PostId": 22.54,
+      "findOne_Tags_TagName": 14.06,
+      "updateOne_Posts_Id": 773.85,
+      "deleteOne_Posts_Id": 758.96
+    }
+  },
+  {
+    "label": "sans_index_partitionne",
+    "all_mode": false,
+    "partitioned": true,
+    "date": "2026-12-05 11:52:55",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 86.83,
+      "insertMany_Users": 177.59,
+      "insertMany_Posts": 228.05,
+      "insertMany_Comments": 117.9,
+      "insertOne_Posts": 309.08,
+      "findOne_Posts_Id": 83.37,
+      "findOne_Posts_Id_inexistant": 82.37,
+      "find_Posts_OwnerUserId": 9.53,
+      "find_Posts_Score_gte_50": 82.38,
+      "find_Posts_and": 92.91,
+      "findOne_Users_Id": 57.47,
+      "find_Users_Reputation_gte_1000": 61.16,
+      "find_Comments_PostId": 33.73,
+      "findOne_Tags_TagName": 13.61,
+      "updateOne_Posts_Id": 276.38,
+      "deleteOne_Posts_Id": 290.49
+    }
+  },
+  {
+    "label": "sans_index_sans_partition",
+    "all_mode": false,
+    "partitioned": false,
+    "date": "2026-12-05 11:52:58",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 43.21,
+      "insertMany_Users": 130.88,
+      "insertMany_Posts": 173.93,
+      "insertMany_Comments": 96.81,
+      "insertOne_Posts": 263.74,
+      "findOne_Posts_Id": 106.76,
+      "findOne_Posts_Id_inexistant": 111.15,
+      "find_Posts_OwnerUserId": 113.78,
+      "find_Posts_Score_gte_50": 115.85,
+      "find_Posts_and": 126.57,
+      "findOne_Users_Id": 53.92,
+      "find_Users_Reputation_gte_1000": 48.51,
+      "find_Comments_PostId": 31.08,
+      "findOne_Tags_TagName": 12.28,
+      "updateOne_Posts_Id": 272.65,
+      "deleteOne_Posts_Id": 287.87
+    }
+  },
+  {
+    "label": "sans_index_partitionne",
+    "all_mode": false,
+    "partitioned": true,
+    "date": "2026-12-05 11:57:03",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 81.88,
+      "insertMany_Users": 183.49,
+      "insertMany_Posts": 287.77,
+      "insertMany_Comments": 177.17,
+      "insertOne_Posts": 372.66,
+      "findOne_Posts_Id": 62.71,
+      "findOne_Posts_Id_inexistant": 66.84,
+      "find_Posts_OwnerUserId": 7.65,
+      "find_Posts_Score_gte_50": 59.69,
+      "find_Posts_and": 73.35,
+      "findOne_Users_Id": 47.1,
+      "find_Users_Reputation_gte_1000": 50.61,
+      "find_Comments_PostId": 31.52,
+      "findOne_Tags_TagName": 11.95,
+      "updateOne_Posts_Id": 358.36,
+      "deleteOne_Posts_Id": 381.68
+    }
+  },
+  {
+    "label": "sans_index_sans_partition",
+    "all_mode": false,
+    "partitioned": false,
+    "date": "2026-12-05 11:57:07",
+    "nb_docs": {
+      "Tags": 4349,
+      "Users": 5000,
+      "Posts": 5000,
+      "Comments": 5000
+    },
+    "mesures_ms": {
+      "insertMany_Tags": 53.99,
+      "insertMany_Users": 122.78,
+      "insertMany_Posts": 234.31,
+      "insertMany_Comments": 118.87,
+      "insertOne_Posts": 301.35,
+      "findOne_Posts_Id": 91.22,
+      "findOne_Posts_Id_inexistant": 91.46,
+      "find_Posts_OwnerUserId": 91.76,
+      "find_Posts_Score_gte_50": 97.17,
+      "find_Posts_and": 133.16,
+      "findOne_Users_Id": 40.21,
+      "find_Users_Reputation_gte_1000": 49.62,
+      "find_Comments_PostId": 31.4,
+      "findOne_Tags_TagName": 9.49,
+      "updateOne_Posts_Id": 363.65,
+      "deleteOne_Posts_Id": 362.37
+    }
   }
 ]

@@ -1,0 +1,70 @@
+[
+  {
+    "label": "sans_index_partitionne",
+    "all_mode": false,
+    "partitioned": true,
+    "date": "2026-12-05 11:52:55",
+    "volume_lu_octets_moyen_par_requete": {
+      "findOne_Posts_Id": 6099005,
+      "findOne_Posts_Id_inexistant": 6099005,
+      "find_Posts_OwnerUserId": 689454,
+      "find_Posts_Score_gte_50": 6099005,
+      "find_Posts_and": 6099005,
+      "findOne_Users_Id": 2635818,
+      "find_Users_Reputation_gte_1000": 2635818,
+      "find_Comments_PostId": 1976234,
+      "findOne_Tags_TagName": 503361
+    }
+  },
+  {
+    "label": "sans_index_sans_partition",
+    "all_mode": false,
+    "partitioned": false,
+    "date": "2026-12-05 11:52:58",
+    "volume_lu_octets_moyen_par_requete": {
+      "findOne_Posts_Id": 6098975,
+      "findOne_Posts_Id_inexistant": 6098975,
+      "find_Posts_OwnerUserId": 6098975,
+      "find_Posts_Score_gte_50": 6098975,
+      "find_Posts_and": 6098975,
+      "findOne_Users_Id": 2635788,
+      "find_Users_Reputation_gte_1000": 2635788,
+      "find_Comments_PostId": 1976204,
+      "findOne_Tags_TagName": 503331
+    }
+  },
+  {
+    "label": "sans_index_partitionne",
+    "all_mode": false,
+    "partitioned": true,
+    "date": "2026-12-05 11:57:03",
+    "volume_lu_octets_moyen_par_requete": {
+      "findOne_Posts_Id": 6099005,
+      "findOne_Posts_Id_inexistant": 6099005,
+      "find_Posts_OwnerUserId": 689454,
+      "find_Posts_Score_gte_50": 6099005,
+      "find_Posts_and": 6099005,
+      "findOne_Users_Id": 2635818,
+      "find_Users_Reputation_gte_1000": 2635818,
+      "find_Comments_PostId": 1976234,
+      "findOne_Tags_TagName": 503361
+    }
+  },
+  {
+    "label": "sans_index_sans_partition",
+    "all_mode": false,
+    "partitioned": false,
+    "date": "2026-12-05 11:57:07",
+    "volume_lu_octets_moyen_par_requete": {
+      "findOne_Posts_Id": 6098975,
+      "findOne_Posts_Id_inexistant": 6098975,
+      "find_Posts_OwnerUserId": 6098975,
+      "find_Posts_Score_gte_50": 6098975,
+      "find_Posts_and": 6098975,
+      "findOne_Users_Id": 2635788,
+      "find_Users_Reputation_gte_1000": 2635788,
+      "find_Comments_PostId": 1976204,
+      "findOne_Tags_TagName": 503331
+    }
+  }
+]
