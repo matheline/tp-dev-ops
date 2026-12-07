@@ -37,7 +37,10 @@ WRITE_FUNCTIONS = {
 }
 
 NODE_ID = os.getenv("NODE_ID", "standalone")
-PEERS = [p.strip() for p in os.getenv("PEERS", "").split(",") if p.strip()]
+PEERS = [
+    p.strip() for p in os.getenv("PEERS", "").split(",") 
+    if p.strip() and not p.strip().startswith(NODE_ID)
+]
 
 
 class QueryRequest(BaseModel):
