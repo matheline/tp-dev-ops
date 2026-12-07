@@ -1,4 +1,5 @@
 import ast
+import atexit
 import os
 import re
 import readline
@@ -9,10 +10,37 @@ CMD_PATTERN = re.compile(r"^db\.([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\((.*)\)$")
 # Par défaut tape sur localhost:8000 (dans le conteneur) ou localhost:8001 (depuis l'hôte)
 NODE_URL = os.getenv("NODE_URL", "http://localhost:8000")
 
+HISTORY_DIR = "/app/data" if os.path.isdir("/app/data") else "."
+HISTORY_FILE = os.path.join(HISTORY_DIR, ".cli_history")
+
+
+def setup_history():
+    readline.set_history_length(1000)
+    if os.path.exists(HISTORY_FILE):
+        try:
+            readline.read_history_file(HISTORY_FILE)
+        except OSError as e:
+            print(f"Impossible de charger l'historique : {e}")
+
+    atexit.register(save_history)
+
+
+def save_history():
+    try:
+        readline.write_history_file(HISTORY_FILE)
+    except OSError as e:
+        print(f"Impossible de sauvegarder l'historique : {e}")
+
+
 if __name__ == "__main__":
+    setup_history()
     print(f"Connecté au nœud : {NODE_URL}")
     while True:
-        cmd = input("> ").strip()
+        try:
+            cmd = input("> ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nDéconnexion...")
+            break
         if not cmd:
             continue
         if cmd in ("exit", "quit"):
