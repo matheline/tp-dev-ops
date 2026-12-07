@@ -2,6 +2,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: documentdb-headless
+  namespace: tp-dev-ops
   labels:
     app: documentdb
 spec:
@@ -16,6 +17,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: documentdb
+  namespace: tp-dev-ops
 spec:
   serviceName: "documentdb-headless"
   replicas: 3
