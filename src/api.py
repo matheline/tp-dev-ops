@@ -11,7 +11,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from create import insertOne, insertMany
 from read import find, findOne
 from update import updateOne, updateMany, replaceOne
-from delete import deleteOne, deleteMany
+from delete import deleteOne, deleteMany, delete
 from index import createIndex
 
 app = FastAPI(title="DocumentDB")
@@ -24,6 +24,7 @@ FUNCTIONS = {
     "updateOne": updateOne,
     "updateMany": updateMany,
     "replaceOne": replaceOne,
+    "delete": delete,
     "deleteOne": deleteOne,
     "deleteMany": deleteMany,
     "createIndex": createIndex,
@@ -32,13 +33,13 @@ FUNCTIONS = {
 WRITE_FUNCTIONS = {
     "insertOne", "insertMany",
     "updateOne", "updateMany", "replaceOne",
-    "deleteOne", "deleteMany",
+    "delete", "deleteOne", "deleteMany",
     "createIndex",
 }
 
 NODE_ID = os.getenv("NODE_ID", "standalone")
 PEERS = [
-    p.strip() for p in os.getenv("PEERS", "").split(",") 
+    p.strip() for p in os.getenv("PEERS", "").split(",")
     if p.strip() and not p.strip().startswith(NODE_ID)
 ]
 
