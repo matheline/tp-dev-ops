@@ -132,7 +132,7 @@ def sauvegarder_et_comparer(
             ):
                 ref = h
                 break
-    
+
     if not ref and len(historique) >= 2:
         for h in reversed(historique[:-1]):
             if (
@@ -228,10 +228,10 @@ def run_benchmark(args: list[str], partitionne: bool, label_override: str | None
         else:
             print("\n=== 1.5. Nettoyage des index (Mode sans index) ===")
             for _, table in tables.values():
-                for idx_file in glob.glob(f"data/{table}_*.idx"):
+                for idx_file in glob.glob(f"{table}_*.idx"):
                     os.remove(idx_file)
             print("  -> Aucun index actif.")
-                        
+
         posts = donnees["Posts"]
         users = donnees["Users"]
         comments = donnees["Comments"]
