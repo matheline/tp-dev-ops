@@ -6,12 +6,19 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-sys.path.append(str(Path(__file__).resolve().parent))
+import glob
+import json
+import shutil
 
+sys.path.append(str(Path(__file__).resolve().parent))
+import create
+import read
+import update
+import delete
 from create import insertOne, insertMany
 from read import find, findOne
 from update import updateOne, updateMany, replaceOne
-from delete import deleteOne, deleteMany, delete
+from delete import deleteOne, deleteMany, delete as delete_func
 from index import createIndex
 
 app = FastAPI(title="DocumentDB")
@@ -24,7 +31,7 @@ FUNCTIONS = {
     "updateOne": updateOne,
     "updateMany": updateMany,
     "replaceOne": replaceOne,
-    "delete": delete,
+    "delete": delete_func,
     "deleteOne": deleteOne,
     "deleteMany": deleteMany,
     "createIndex": createIndex,
@@ -44,14 +51,28 @@ PEERS = [
 ]
 
 
-class QueryRequest(BaseModel):
-    args: list[Any] = []
+DEFAULT_WRITE = update.write
+
+def write_single_file(table_name: str, docs: list):
+    partition_dir = f"data/{table_name}_partitions"
+    if os.path.isdir(partition_dir):
+        shutil.rmtree(partition_dir)
+
+    with open(f"data/{table_name}.json", "w", encoding="utf-8") as f:
+        json.dump(docs, f, indent=4, ensure_ascii=False)
+
+    for idx_file in glob.glob(f"data/{table_name}_*.idx"):
+        field = os.path.basename(idx_file).removeprefix(f"{table_name}_").removesuffix(".idx")
+        createIndex(table_name, field)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "node": NODE_ID, "peers": PEERS}
 
+
+class QueryRequest(BaseModel):
+    args: list[Any] = []
 
 @app.post("/db/{collection}/{func_name}")
 async def execute_command(
@@ -97,3 +118,28 @@ async def execute_command(
         "result": resultat,
         "replicated_to": replication_status,
     }
+
+class StorageConfig(BaseModel):
+    partitioned: bool
+
+@app.post("/benchmark/storage")
+async def configure_storage(config: StorageConfig, replicated: bool = False):
+    """Bascule entre stockage partitionné et fichier unique sur tout le cluster."""
+    writer = DEFAULT_WRITE if config.partitioned else write_single_file
+    create.write = writer
+    update.write = writer
+    delete.write = writer
+
+    if not replicated and PEERS:
+        async with httpx.AsyncClient() as client:
+            for peer in PEERS:
+                try:
+                    await client.post(
+                        f"http://{peer}:8000/benchmark/storage",
+                        params={"replicated": "true"},
+                        json=config.model_dump(),
+                        timeout=2.0,
+                    )
+                except Exception:
+                    pass
+    return {"status": "ok", "partitioned": config.partitioned}
