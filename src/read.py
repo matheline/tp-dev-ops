@@ -24,14 +24,12 @@ def _load_documents(file_path: str):
     global _read_bytes
     with open(file_path, "r", encoding="utf-8") as file:
         documents = json.load(file)
-    # Ajoute la taille du fichier au volume lu, en octets
     _read_bytes += os.path.getsize(file_path)
     return documents
 
 
 def read(table_name: str):
     """Retourne les documents d'une table partitionnée ou stockée dans un seul fichier."""
-    # Utilise d'abord le partitionnement si possible
     partition_dir = Path(f"data/{table_name}_partitions")
     if partition_dir.is_dir():
         partition_paths = sorted(
@@ -48,7 +46,6 @@ def read(table_name: str):
             documents.extend(_load_documents(str(file_path)))
         return documents
 
-    # Cas où la table est stockée dans un seul fichier
     file_path = f"data/{table_name}.json"
     if not os.path.exists(file_path):
         return []
@@ -60,7 +57,6 @@ def read_for_filter(table_name: str, query: dict):
     if not isinstance(query, dict):
         return read(table_name), False
 
-    # Détermine si le filtre permet de choisir une partition (routed)
     routed, value = partition_filter_value(query)
     if not routed:
         return read(table_name), False
@@ -69,52 +65,80 @@ def read_for_filter(table_name: str, query: dict):
     if os.path.exists(file_path):
         return _load_documents(file_path), True
 
-    # Si la table n'est pas partitionnée, on lit son ancien fichier JSON
     legacy_path = f"data/{table_name}.json"
     if os.path.exists(legacy_path):
         return _load_documents(legacy_path), False
     return [], True
 
 
+def _lookup_index(table_name: str, query: dict) -> tuple[bool, list[int]]:
+    """
+    Vérifie si la requête est une égalité simple sur un champ indexé.
+    Retourne (index_disponible, liste_des_positions).
+    """
+    if not isinstance(query, dict) or len(query) != 1:
+        return False, []
+
+    field, val = next(iter(query.items()))
+    if field.startswith("$") or isinstance(val, (dict, list)):
+        return False, []
+
+    index_data = load_index(table_name, field)
+    if index_data is None:
+        return False, []
+
+    return True, index_data.get(str(val), [])
+
+
 def find(table_name: str, query: dict | None = None):
     """Retourne tous les documents qui correspondent au filtre."""
     query = query or {}
-    documents, partitioned = read_for_filter(table_name, query)
-    
-    # Utilisation de l'index si la requête n'est que sur 1 champ
-    if not partitioned and isinstance(query, dict) and len(query) == 1:
-        field = list(query.keys())[0]
-        val = query[field]
-        if not field.startswith("$") and not isinstance(val, dict):
-            index_data = load_index(table_name, field)
-            if index_data and str(val) in index_data:
-                indices = index_data[str(val)]
-                return [documents[i] for i in indices if i < len(documents)]
-            elif index_data:
-                return []
-                
+
+    # Priorité au routage de partition s'il cible une seule partition
+    routed, _ = partition_filter_value(query) if isinstance(query, dict) else (False, None)
+    if routed:
+        documents, partitioned = read_for_filter(table_name, query)
+        if partitioned:
+            return [doc for doc in documents if _match_filter(doc, query)]
+
+    # Sinon, résolution par index avant tout chargement complet de la table
+    has_index, indices = _lookup_index(table_name, query)
+    if has_index:
+        if not indices:
+            return []  # 0 octet de données lu si la valeur est absente
+        documents = read(table_name)
+        return [documents[i] for i in indices if i < len(documents)]
+
+    # Fallback : scan complet
+    documents, _ = read_for_filter(table_name, query)
     return [doc for doc in documents if _match_filter(doc, query)]
 
 
 def findOne(table_name: str, query: dict | None = None):
     """Retourne le premier document correspondant au filtre, ou None."""
     query = query or {}
-    documents, partitioned = read_for_filter(table_name, query)
-    
-    # Utilisation de l'index si la requête n'est que sur 1 champ
-    if not partitioned and isinstance(query, dict) and len(query) == 1:
-        field = list(query.keys())[0]
-        val = query[field]
-        if not field.startswith("$") and not isinstance(val, dict):
-            index_data = load_index(table_name, field)
-            if index_data and str(val) in index_data:
-                indices = index_data[str(val)]
-                if indices and indices[0] < len(documents):
-                    return documents[indices[0]]
-                return None
-            elif index_data:
-                return None
-            
+
+    # Priorité au routage de partition s'il cible une seule partition
+    routed, _ = partition_filter_value(query) if isinstance(query, dict) else (False, None)
+    if routed:
+        documents, partitioned = read_for_filter(table_name, query)
+        if partitioned:
+            for doc in documents:
+                if _match_filter(doc, query):
+                    return doc
+            return None
+
+    # Sinon, résolution par index avant tout chargement complet de la table
+    has_index, indices = _lookup_index(table_name, query)
+    if has_index:
+        if not indices:
+            return None  # 0 octet de données lu si la valeur est absente
+        documents = read(table_name)
+        idx = indices[0]
+        return documents[idx] if idx < len(documents) else None
+
+    # Fallback : scan complet
+    documents, _ = read_for_filter(table_name, query)
     for doc in documents:
         if _match_filter(doc, query):
             return doc
